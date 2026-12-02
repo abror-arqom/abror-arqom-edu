@@ -1,6 +1,6 @@
 /* Service worker sederhana: game bisa dibuka tanpa internet.
    Ubah angka VERSI setiap kali Anda memperbarui index.html agar pengguna mendapat versi terbaru. */
-const VERSI = 'abror-arqom-v1';
+const VERSI = 'abror-arqom-v2';
 const INTI = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
