@@ -19,9 +19,9 @@ body{background:var(--dark) radial-gradient(rgba(255,255,255,.08) 2px,transparen
 header{text-align:center;margin-bottom:18px}
 h1{font-size:clamp(1.9rem,6vw,2.8rem);font-weight:700;background:linear-gradient(180deg,#FFE17D,#FFB703);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:1px;text-transform:uppercase;line-height:1.1}
 .subtitle{font-size:.95rem;color:#94A3B8;font-weight:600;margin-top:6px}
-.menu-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;width:100%;max-width:900px;margin-bottom:20px}
-@media(max-width:760px){.menu-grid{grid-template-columns:repeat(5,1fr);gap:9px}}
-@media(max-width:520px){.menu-grid{grid-template-columns:repeat(3,1fr);gap:9px}.tile{min-height:96px;padding:10px 4px}.tile i{font-size:2rem}.tile span{font-size:.8rem}}
+.menu-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:100%;max-width:900px;margin-bottom:20px}
+@media(max-width:760px){.menu-grid{grid-template-columns:repeat(4,1fr);gap:9px}}
+@media(max-width:520px){.menu-grid{grid-template-columns:repeat(3,1fr);gap:9px}.menu-grid .tile:last-child{grid-column:1/-1}.tile{min-height:96px;padding:10px 4px}.tile i{font-size:2rem}.tile span{font-size:.8rem}}
 .c-indigo{background:linear-gradient(135deg,#6366F1,#4338CA)}
 .tw{position:relative;width:min(100%,520px);aspect-ratio:1;background:#fff;border:4px solid #CBD5E1;border-radius:24px;overflow:hidden;box-shadow:0 6px 0 #94A3B8;margin:8px 0}
 .tw canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
@@ -134,7 +134,8 @@ const MODS=[
  ['doa','🤲','Doa & Kisah','c-indigo','Islami',()=>modDoa('doa')],
  ['tulishij','✍️','Menulis Hijaiyyah','c-yellow','Menulis',()=>modTulis('hij')],
  ['tulisangka','🖍️','Menulis Angka','c-green','Menulis',()=>modTulis('angka')],
- ['tulisabc','✏️','Menulis Abjad','c-pink','Menulis',()=>modTulis('abjad')]
+ ['tulisabc','✏️','Menulis Abjad','c-pink','Menulis',()=>modTulis('abjad')],
+ ['balap','🏎️','Balapan Mobil','c-teal','Sebab-Akibat',()=>modBalap()]
 ];
 const menu=$('#menu');
 MODS.forEach(([id,ic,label,col,chip,fn])=>{
@@ -556,6 +557,74 @@ function modTulis(kind){
  const step=n=>{twIdx[kind]=(twIdx[kind]+n+items.length)%items.length;clearTimers();load()};
  act.append(btn('🔊 Dengar',say),btn('🗑 Hapus',()=>{d.clearRect(0,0,W,W);pts=[];done=false;hue=0},'r'),btn('✅ Periksa',()=>{if(grade().ok)win();else tryAgain(pts.length<5?'Ayo tulis dulu ya!':'Ikuti titik hijau dan bentuknya ya!')},'g'),btn('⬅️',()=>step(-1),'o'),btn('➡️',()=>step(1),'o'));
  load();
+}
+
+/* ============ 16. BALAPAN MOBIL (tampak dari atas) ============
+   Sentuh sisi kiri/kanan layar (atau tombol panah) untuk pindah jalur. Kumpulkan 10 bintang, hindari 🚧.
+   Tidak ada "kalah": menabrak hanya membuat mobil melambat sebentar (Sebab-Akibat). */
+const CARCOL=['#FF4757','#1E90FF','#FFA502','#8E44AD','#2ED573'];
+let balapLv=0, balapCol=0;
+function modBalap(){
+ clearTimers();
+ const info=bubble('Kumpulkan 10 bintang ⭐ dan hindari 🚧'),wrap=document.createElement('div'),cv=document.createElement('canvas'),act=document.createElement('div'),note=el('div','note','Sentuh sisi kiri atau kanan layar untuk pindah jalur.');
+ wrap.className='tw';wrap.style.aspectRatio='4/5';wrap.appendChild(cv);
+ mount(info,wrap,note,act);
+ const W=wrap.clientWidth||320,H=wrap.clientHeight||400,dpr=window.devicePixelRatio||1;
+ cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+ const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+ const roadX=W*.08,roadW=W*.84,laneW=roadW/3,carW=laneW*.5,carH=carW*1.8,carY=H-carH*.9-8;
+ const laneX=i=>roadX+laneW*(i+.5);
+ const EM='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+ let lane=1,carX=laneX(1),targetX=carX,items=[],stars=0,spawn=.6,off=0,shake=0,slow=0,last=0,run=true;
+ const speed=H*(.34+.05*balapLv);
+ const rr=(x,y,w,h,r)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()};
+ const move=d=>{if(!run)return;lane=Math.max(0,Math.min(2,lane+d));targetX=laneX(lane);tone(500+lane*80,'sine',.08)};
+ const finish=()=>{run=false;note.textContent='Hebat! 10 bintang! Mobil baru untukmu 🚗';praise();later(()=>{balapLv=Math.min(balapLv+1,4);balapCol=(balapCol+1)%CARCOL.length;modBalap()},3200)};
+ function draw(){
+  c.clearRect(0,0,W,H);
+  c.fillStyle='#86EFAC';c.fillRect(0,0,W,H);
+  c.font=`${W*.09}px ${EM}`;c.textAlign='center';c.textBaseline='middle';
+  for(let y=-H/3+off%(H/3);y<H;y+=H/3){c.fillText('🌳',W*.04,y);c.fillText('🌲',W*.96,y+H/6)}
+  c.fillStyle='#475569';c.fillRect(roadX,0,roadW,H);
+  c.fillStyle='#fff';c.fillRect(roadX-2,0,4,H);c.fillRect(roadX+roadW-2,0,4,H);
+  for(let i=1;i<3;i++)for(let y=-H/4+off%(H/4);y<H;y+=H/4)c.fillRect(roadX+laneW*i-2,y,4,H/8);
+  c.font=`${laneW*.55}px ${EM}`;
+  items.forEach(it=>c.fillText(it.s,laneX(it.l),it.y));
+  const cx=carX+(shake>0?Math.sin(shake*70)*4:0);
+  c.save();c.translate(cx,carY);
+  c.fillStyle='#111827';[[-1,-.55],[1,-.55],[-1,.55],[1,.55]].forEach(([sx,sy])=>{rr(sx*carW*.5-carW*.1,sy*carH*.5-carH*.1,carW*.2,carH*.2,4);c.fill()});
+  rr(-carW*.5,-carH*.5,carW,carH,carW*.3);c.fillStyle=CARCOL[balapCol];c.fill();c.lineWidth=2;c.strokeStyle='#fff';c.stroke();
+  rr(-carW*.34,-carH*.22,carW*.68,carH*.2,5);c.fillStyle='#BAE6FD';c.fill();
+  rr(-carW*.34,carH*.14,carW*.68,carH*.15,5);c.fill();
+  c.fillStyle='#FDE047';[-1,1].forEach(s=>{c.beginPath();c.arc(s*carW*.3,-carH*.45,carW*.08,0,7);c.fill()});
+  c.restore();
+  c.font=`700 ${W*.06}px Fredoka,sans-serif`;c.textAlign='left';c.lineWidth=4;c.strokeStyle='#0F172A';c.strokeText(`⭐ ${stars}/10`,10,H*.05);c.fillStyle='#FDE047';c.fillText(`⭐ ${stars}/10`,10,H*.05);
+ }
+ function frame(t){
+  if(!cv.isConnected)return;
+  const dt=Math.min(.05,(t-last)/1000||0);last=t;
+  const v=speed*(slow>0?.55:1);slow=Math.max(0,slow-dt);shake=Math.max(0,shake-dt);
+  off+=v*dt;
+  if(run){
+   spawn-=dt;if(spawn<=0){items.push({l:Math.floor(Math.random()*3),y:-30,s:Math.random()<.68?'⭐':'🚧'});spawn=.85+Math.random()*.5}
+   carX+=(targetX-carX)*Math.min(1,dt*12);
+   items.forEach(it=>it.y+=v*dt);
+   items=items.filter(it=>{
+    if(run&&it.y>carY-carH*.6&&it.y<carY+carH*.6&&Math.abs(laneX(it.l)-carX)<laneW*.4){
+     if(it.s==='⭐'){stars++;tone(784,'triangle',.12);tone(988,'triangle',.15,100);if(stars>=10)finish();else speak(String(stars))}
+     else{slow=1.2;shake=.4;sfxBad();speak('Aduh!')}
+     return false}
+    return it.y<H+40});
+  }
+  draw();requestAnimationFrame(frame);
+ }
+ cv.onpointerdown=e=>{e.preventDefault();const r=cv.getBoundingClientRect();move((e.clientX-r.left)<r.width/2?-1:1)};
+ if(window._bk)removeEventListener('keydown',window._bk);
+ window._bk=e=>{if(!cv.isConnected)return;if(e.key==='ArrowLeft'){e.preventDefault();move(-1)}if(e.key==='ArrowRight'){e.preventDefault();move(1)}};
+ addEventListener('keydown',window._bk);
+ act.append(btn('⬅️ Kiri',()=>move(-1),'o'),btn('➡️ Kanan',()=>move(1),'o'),btn('🔄 Ulang',()=>modBalap(),'r'));
+ later(()=>speak('Ayo balapan! Kumpulkan sepuluh bintang. Sentuh kiri atau kanan untuk pindah jalur.'),300);
+ requestAnimationFrame(t=>{last=t;frame(t)});
 }
 
 /* ============ PWA (bisa dipasang & dibuka offline) ============ */
